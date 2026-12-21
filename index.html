@@ -2033,7 +2033,7 @@
           }
         }
         tiles.forEach(function (t) {
-          var age = t.at ? Math.min(1, (now - t.at) / 420) : 1;
+          var age = t.at ? Math.max(0, Math.min(1, (now - t.at) / 420)) : 1;
           var drop = (1-age)*(1-age)*46;
           ctx.save();
           ctx.translate(t.x*TILE, t.y*TILE - drop/tf);
@@ -3914,6 +3914,9 @@
       function maskedGame() {
         var copy = JSON.parse(JSON.stringify(G));
         // 덱 순서는 방장만 알아요. 장수만 알려줘요.
+        // 타일 낙하 애니메이션 시각값(performance.now)은 기기마다 기준이 달라
+        // 스냅샷으로 보내면 받는 쪽 타일이 안 보일 수 있어요. 보내지 않아요.
+        Object.keys(copy.board || {}).forEach(function (k) { delete copy.board[k].at; });
         copy.deck = copy.deck.map(function () { return "mon"; });
         copy.riverDeck = copy.riverDeck.map(function () { return "mon"; });
         return copy;
@@ -4204,23 +4207,23 @@
 
       /* ================= EMOTES (쿠키 캐릭터 이모티콘) ================= */
       var EMOTES = [
-        { id: "hello",    cookie: "용감한 쿠키",     line: "안녕!",            face: "happy", icing: "#3a86ff", acc: "scarf" },
-        { id: "please",   cookie: "용감한 쿠키",     line: "잘 부탁해요",      face: "smile", icing: "#3a86ff", acc: "scarf" },
-        { id: "good",     cookie: "마법사맛 쿠키",   line: "좋은 수예요!",     face: "wow",   icing: "#9b5de5", acc: "wizard" },
-        { id: "great",    cookie: "마법사맛 쿠키",   line: "오 대단해요",      face: "star",  icing: "#9b5de5", acc: "wizard" },
-        { id: "close",    cookie: "딸기맛 쿠키",     line: "아깝다…",          face: "sad",   icing: "#ff8fab", acc: "strawberry" },
-        { id: "mycity",   cookie: "딸기맛 쿠키",     line: "내 도시가!",       face: "cry",   icing: "#ff8fab", acc: "strawberry" },
-        { id: "shock",    cookie: "닌자맛 쿠키",     line: "헉!",              face: "shock", icing: "#3d405b", acc: "ninja" },
-        { id: "there",    cookie: "닌자맛 쿠키",     line: "그걸 거기에?",     face: "side",  icing: "#3d405b", acc: "ninja" },
-        { id: "laugh",    cookie: "체리맛 쿠키",     line: "ㅋㅋㅋ",           face: "laugh", icing: "#e63950", acc: "cherry" },
-        { id: "haha",     cookie: "체리맛 쿠키",     line: "하하",             face: "happy", icing: "#e63950", acc: "cherry" },
-        { id: "cheer",    cookie: "근육맛 쿠키",     line: "힘내요!",          face: "cheer", icing: "#8a5a33", acc: "muscle" },
-        { id: "almost",   cookie: "근육맛 쿠키",     line: "거의 다 왔어요",   face: "smile", icing: "#8a5a33", acc: "muscle" },
-        { id: "sorry",    cookie: "천사맛 쿠키",     line: "미안해요…",        face: "sorry", icing: "#ffd166", acc: "angel" },
-        { id: "win",      cookie: "기사맛 쿠키",     line: "이겼다!",          face: "win",   icing: "#adb5bd", acc: "knight" },
-        { id: "lose",     cookie: "좀비맛 쿠키",     line: "졌다… 다음 판!",   face: "lose",  icing: "#6a994e", acc: "zombie" },
-        { id: "hurry",    cookie: "롤케이크맛 쿠키", line: "빨리요~",          face: "hurry", icing: "#fff3d6", acc: "rollcake" },
-        { id: "think",    cookie: "연금술사맛 쿠키", line: "음… 고민 중이에요", face: "think", icing: "#2a9d8f", acc: "alchemy" }
+        { id: "hello",    line: "안녕!",            face: "happy", icing: "#3a86ff", acc: "scarf" },
+        { id: "please",   line: "잘 부탁해요",      face: "smile", icing: "#3a86ff", acc: "scarf" },
+        { id: "good",     line: "좋은 수예요!",     face: "wow",   icing: "#9b5de5", acc: "wizard" },
+        { id: "great",    line: "오 대단해요",      face: "star",  icing: "#9b5de5", acc: "wizard" },
+        { id: "close",    line: "아깝다…",          face: "sad",   icing: "#ff8fab", acc: "strawberry" },
+        { id: "mycity",   line: "내 도시가!",       face: "cry",   icing: "#ff8fab", acc: "strawberry" },
+        { id: "shock",    line: "헉!",              face: "shock", icing: "#3d405b", acc: "ninja" },
+        { id: "there",    line: "그걸 거기에?",     face: "side",  icing: "#3d405b", acc: "ninja" },
+        { id: "laugh",    line: "ㅋㅋㅋ",           face: "laugh", icing: "#e63950", acc: "cherry" },
+        { id: "haha",     line: "하하",             face: "happy", icing: "#e63950", acc: "cherry" },
+        { id: "cheer",    line: "힘내요!",          face: "cheer", icing: "#8a5a33", acc: "muscle" },
+        { id: "almost",   line: "거의 다 왔어요",   face: "smile", icing: "#8a5a33", acc: "muscle" },
+        { id: "sorry",    line: "미안해요…",        face: "sorry", icing: "#ffd166", acc: "angel" },
+        { id: "win",      line: "이겼다!",          face: "win",   icing: "#adb5bd", acc: "knight" },
+        { id: "lose",     line: "졌다… 다음 판!",   face: "lose",  icing: "#6a994e", acc: "zombie" },
+        { id: "hurry",    line: "빨리요~",          face: "hurry", icing: "#fff3d6", acc: "rollcake" },
+        { id: "think",    line: "음… 고민 중이에요", face: "think", icing: "#2a9d8f", acc: "alchemy" }
       ];
       function emoteById(id) {
         for (var i = 0; i < EMOTES.length; i++) if (EMOTES[i].id === id) return EMOTES[i];
@@ -4342,9 +4345,8 @@
       }
       function emoteGridHTML() {
         return '<div class="emote-grid">' + EMOTES.map(function (e) {
-          return '<button class="emote-btn" data-emote="' + e.id + '" aria-label="' + e.cookie + ' ' + e.line + '">' +
-            cookieSVG(e) + '<span class="line">' + e.line + '</span>' +
-            '<span class="cookie">' + e.cookie + '</span></button>';
+          return '<button class="emote-btn" data-emote="' + e.id + '" aria-label="' + e.line + '">' +
+            cookieSVG(e) + '<span class="line">' + e.line + '</span></button>';
         }).join("") + '</div>';
       }
       function renderEmotePanels() {
@@ -4375,7 +4377,7 @@
         var bubble = document.createElement("div");
         bubble.className = "emote-bubble";
         bubble.innerHTML = cookieSVG(emote) +
-          '<div><div class="who">' + esc(name) + ' · ' + emote.cookie + '</div>' +
+          '<div><div class="who">' + esc(name) + '</div>' +
           '<div class="say">' + emote.line + '</div></div>';
         wrap.appendChild(bubble);
         var anchor = null;
