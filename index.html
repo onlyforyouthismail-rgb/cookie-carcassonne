@@ -2357,36 +2357,100 @@
 
       /* ---------- board rendering ---------- */
       var KIND_COLORS = { city: "#ff9f1c", road: "#ff5d8f", mon: "#9b5de5", field: "#06b66a" };
+      /* ---------- 성능 캐시: 타일 그림·배경·주인 색을 재사용 ---------- */
+      var spriteCache = {}, spriteBucket = 0, bgCache = null, bgKey = "";
+      var tintCache = { key: null, tints: {} };
+      var hlCache = { key: null, comp: null };
+      function tileSprite(t, tints) {
+        var need = cam.scale * dpr;
+        var bucket = need > 3.1 ? 480 : 320;
+        if (bucket !== spriteBucket) { spriteCache = {}; spriteBucket = bucket; }
+        var tintKey = Object.keys(tints).sort().map(function (k) { return k + tints[k]; }).join(",");
+        var key = t.defId + "|" + t.x + "," + t.y + "|" + t.rot + "|" + tintKey;
+        var spr = spriteCache[key];
+        if (spr) return spr;
+        spr = document.createElement("canvas");
+        spr.width = bucket; spr.height = bucket;
+        var c = spr.getContext("2d");
+        var k = bucket / 100;
+        c.setTransform(k, 0, 0, k, bucket / 2, bucket / 2);
+        c.beginPath(); c.rect(-50, -50, 100, 100); c.clip();
+        c.rotate(t.rot * Math.PI / 2);
+        drawTileArt(c, t.defId, (t.x + 40) * 100 + (t.y + 40), [t.x, t.y], t.rot, tints);
+        if (Object.keys(spriteCache).length > 220) spriteCache = {};
+        spriteCache[key] = spr;
+        return spr;
+      }
+      function backgroundSprite() {
+        var key = viewW + "x" + viewH + "@" + dpr;
+        if (bgCache && bgKey === key) return bgCache;
+        bgKey = key;
+        bgCache = document.createElement("canvas");
+        bgCache.width = Math.max(1, Math.round(viewW * dpr));
+        bgCache.height = Math.max(1, Math.round(viewH * dpr));
+        var c = bgCache.getContext("2d");
+        c.setTransform(dpr, 0, 0, dpr, 0, 0);
+        var tg = c.createRadialGradient(viewW/2, viewH/2, 60, viewW/2, viewH/2, Math.max(viewW, viewH) * .75);
+        tg.addColorStop(0, "#63d6a4"); tg.addColorStop(1, "#1f8a80");
+        c.fillStyle = tg; c.fillRect(0, 0, viewW, viewH);
+        c.fillStyle = "rgba(255,255,255,.07)";
+        for (var b = 0; b < 7; b++) {
+          c.beginPath();
+          c.ellipse(hash(b*13+2)*viewW, hash(b*17+5)*viewH, 90+hash(b+3)*130, 46+hash(b+8)*60, hash(b)*3, 0, 7);
+          c.fill();
+        }
+        var sprinkleCols = ["rgba(255,143,171,.5)","rgba(255,209,102,.5)","rgba(255,255,255,.45)","rgba(76,201,240,.45)"];
+        for (var i = 0; i < 90; i++) {
+          c.save();
+          c.translate(hash(i*3)*viewW, hash(i*7+1)*viewH);
+          c.rotate(hash(i*11+4)*3.14);
+          c.fillStyle = sprinkleCols[i % 4];
+          roundRect(c, -4, -1.4, 8, 2.8, 1.4); c.fill();
+          c.restore();
+        }
+        return bgCache;
+      }
+      function ownerTintsCached() {
+        var key = Object.keys(G.board).length + "|" + G.meeples.map(function (m) {
+          return m.key + ":" + m.feat + ":" + m.player;
+        }).join(",");
+        if (tintCache.key === key) return tintCache.tints;
+        var ownerTints = {}, seenComp = {};
+        G.meeples.forEach(function (m) {
+          if (tileDef(G, m.key).features[m.feat].k !== "city") return;
+          var comp = component(G, m.key, m.feat);
+          var sig = comp.ids.slice().sort().join(",");
+          if (seenComp[sig]) return;
+          seenComp[sig] = true;
+          var winners = majorityWinners(comp);
+          if (winners.length === 1) {
+            var col = G.players[winners[0]].color;
+            comp.ids.forEach(function (id) { ownerTints[id] = col; });
+          }
+        });
+        tintCache = { key: key, tints: ownerTints };
+        return ownerTints;
+      }
+
       function draw(now) {
         stepCam(now);
         tiltAmt += (tiltTarget - tiltAmt) * 0.12;
         if (Math.abs(tiltTarget - tiltAmt) < 0.001) tiltAmt = tiltTarget;
         ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-        var tg = ctx.createRadialGradient(viewW/2, viewH/2, 60, viewW/2, viewH/2, Math.max(viewW, viewH) * .75);
-        tg.addColorStop(0, "#63d6a4"); tg.addColorStop(1, "#1f8a80");
-        ctx.fillStyle = tg; ctx.fillRect(0, 0, viewW, viewH);
-        ctx.fillStyle = "rgba(255,255,255,.07)";
-        for (var b = 0; b < 7; b++) {
-          ctx.beginPath();
-          ctx.ellipse(hash(b*13+2)*viewW, hash(b*17+5)*viewH, 90+hash(b+3)*130, 46+hash(b+8)*60, hash(b)*3, 0, 7);
-          ctx.fill();
-        }
-        var sprinkleCols = ["rgba(255,143,171,.5)","rgba(255,209,102,.5)","rgba(255,255,255,.45)","rgba(76,201,240,.45)"];
-        for (var i = 0; i < 90; i++) {
-          ctx.save();
-          ctx.translate(hash(i*3)*viewW, hash(i*7+1)*viewH);
-          ctx.rotate(hash(i*11+4)*3.14);
-          ctx.fillStyle = sprinkleCols[i % 4];
-          roundRect(ctx, -4, -1.4, 8, 2.8, 1.4); ctx.fill();
-          ctx.restore();
-        }
+        ctx.drawImage(backgroundSprite(), 0, 0, viewW, viewH);
         var tf = tiltFactor();
         ctx.setTransform(dpr * cam.scale, 0, 0, dpr * cam.scale * tf,
           dpr * (viewW/2 - cam.x * cam.scale), dpr * (viewH/2 - cam.y * cam.scale * tf));
         var tiles = Object.keys(G.board).map(function (k) { return G.board[k]; });
         tiles.sort(function (a, b2) { return a.y - b2.y; });
         var shOff = 3 + tiltAmt * 9;
+        var halfW = viewW / 2 / cam.scale + 130;
+        var halfH = viewH / 2 / (cam.scale * tf) + 130;
+        function onScreen(t) {
+          return Math.abs(t.x*TILE - cam.x) < halfW && Math.abs(t.y*TILE - cam.y) < halfH;
+        }
         tiles.forEach(function (t) {
+          if (!onScreen(t)) return;
           ctx.fillStyle = "rgba(10,60,50,.35)";
           roundRect(ctx, t.x*TILE-48, t.y*TILE-48+shOff, 96, 96, 7); ctx.fill();
           ctx.fillStyle = "#8a5a33";
@@ -2421,33 +2485,19 @@
             ctx.restore();
           }
         }
-        var ownerTints = {}, seenComp = {};
-        G.meeples.forEach(function (m) {
-          if (tileDef(G, m.key).features[m.feat].k !== "city") return;
-          var comp = component(G, m.key, m.feat);
-          var sig = comp.ids.slice().sort().join(",");
-          if (seenComp[sig]) return;
-          seenComp[sig] = true;
-          var winners = majorityWinners(comp);
-          if (winners.length === 1) {
-            var col = G.players[winners[0]].color;
-            comp.ids.forEach(function (id) { ownerTints[id] = col; });
-          }
-        });
+        var ownerTints = ownerTintsCached();
         tiles.forEach(function (t) {
+          if (!onScreen(t)) return;
           var age = t.at ? Math.max(0, Math.min(1, (now - t.at) / 420)) : 1;
           var drop = (1-age)*(1-age)*46;
-          ctx.save();
-          ctx.translate(t.x*TILE, t.y*TILE - drop/tf);
-          ctx.globalAlpha = 0.35 + 0.65*age;
-          ctx.beginPath(); ctx.rect(-50,-50,100,100); ctx.clip();
-          ctx.rotate(t.rot * Math.PI / 2);
           var tints = {};
           rotDef(t.defId, t.rot).features.forEach(function (f, fi) {
             var oc = ownerTints[keyOf(t.x, t.y) + ":" + fi];
             if (oc) tints[fi] = oc;
           });
-          drawTileArt(ctx, t.defId, (t.x+40)*100 + (t.y+40), [t.x, t.y], t.rot, tints);
+          ctx.save();
+          ctx.globalAlpha = 0.35 + 0.65*age;
+          ctx.drawImage(tileSprite(t, tints), t.x*TILE - 50, t.y*TILE - 50 - drop/tf, 100, 100);
           ctx.restore();
           ctx.strokeStyle = "rgba(91,58,30,.4)"; ctx.lineWidth = 1.6;
           var tEdges = rotDef(t.defId, t.rot).edges;
@@ -2482,7 +2532,9 @@
         if (ui.phase === "meeple" && ui.placedKey) {
           var hlFeat = ui.hoverFeat != null ? ui.hoverFeat : ui.selectedFeat;
           if (hlFeat != null && ui.options.some(function (o) { return o.feat === hlFeat; })) {
-            var hlComp = component(G, ui.placedKey, hlFeat);
+            var hlKey = ui.placedKey + ":" + hlFeat + "|" + Object.keys(G.board).length;
+            if (hlCache.key !== hlKey) hlCache = { key: hlKey, comp: component(G, ui.placedKey, hlFeat) };
+            var hlComp = hlCache.comp;
             var hlColor = optionMeta(hlFeat).color;
             hlComp.ids.forEach(function (id) {
               var pp = id.split(":"), ht = G.board[pp[0]];
