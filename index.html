@@ -1,4 +1,5 @@
 <!doctype html>
+<!-- build: city-corner-a-2026-12-22 -->
 <html lang="ko">
   <head>
     <meta charset="utf-8" />
@@ -1660,26 +1661,59 @@
         });
         c.restore();
       }
+      /* 도시 모서리 둥글리기(시안 A): 모든 도시 외곽 모서리를 반경 18로 둥글게 하고
+         그 곡선을 따라 성벽을 이어, 대각선으로 닿을 때 뾰족하게 맞물리지 않게 한다.
+         이어진 도시끼리는 drawCityCornerJoints가 모서리 빈틈을 메운다. */
+      var CITY_R = 18;
+      function cornerArc(c, cx, cy, a0) {
+        c.moveTo(cx + CITY_R * Math.cos(a0), cy + CITY_R * Math.sin(a0));
+        c.arc(cx, cy, CITY_R, a0, a0 + Math.PI / 2);
+      }
       function cityCapPath(c) {
-        c.beginPath(); c.moveTo(-50,-50); c.lineTo(50,-50); c.lineTo(50,-16);
-        c.quadraticCurveTo(0, 10, -50, -16); c.closePath();
+        c.beginPath(); c.moveTo(-32,-50); c.lineTo(32,-50);
+        c.quadraticCurveTo(50,-50, 50,-32); c.lineTo(50,-16);
+        c.quadraticCurveTo(0, 10, -50, -16); c.lineTo(-50,-32);
+        c.quadraticCurveTo(-50,-50, -32,-50); c.closePath();
       }
-      function cityCapWall(c) { c.beginPath(); c.moveTo(50,-16); c.quadraticCurveTo(0,10,-50,-16); }
+      function cityCapWall(c) {
+        c.beginPath(); c.moveTo(50,-16); c.quadraticCurveTo(0,10,-50,-16);
+        cornerArc(c, -32,-32, Math.PI); cornerArc(c, 32,-32, -Math.PI/2);
+      }
       function cityCornerPath(c) {
-        c.beginPath(); c.moveTo(-50,-50); c.lineTo(50,-50); c.lineTo(50,50); c.lineTo(14,50);
-        c.quadraticCurveTo(30,-30,-50,-14); c.closePath();
+        c.beginPath(); c.moveTo(-32,-50); c.lineTo(32,-50);
+        c.quadraticCurveTo(50,-50, 50,-32); c.lineTo(50,32);
+        c.quadraticCurveTo(50,50, 32,50); c.lineTo(14,50);
+        c.quadraticCurveTo(30,-30,-50,-14); c.lineTo(-50,-32);
+        c.quadraticCurveTo(-50,-50, -32,-50); c.closePath();
       }
-      function cityCornerWall(c) { c.beginPath(); c.moveTo(14,50); c.quadraticCurveTo(30,-30,-50,-14); }
+      function cityCornerWall(c) {
+        c.beginPath(); c.moveTo(14,50); c.quadraticCurveTo(30,-30,-50,-14);
+        cornerArc(c, -32,-32, Math.PI); cornerArc(c, 32,-32, -Math.PI/2);
+        cornerArc(c, 32,32, 0);
+      }
       function cityThreePath(c) {
-        c.beginPath(); c.moveTo(-50,-50); c.lineTo(50,-50); c.lineTo(50,50); c.lineTo(-50,50);
-        c.lineTo(-50,20); c.quadraticCurveTo(-4,0,-50,-20); c.closePath();
+        c.beginPath(); c.moveTo(-32,-50); c.lineTo(32,-50);
+        c.quadraticCurveTo(50,-50, 50,-32); c.lineTo(50,32);
+        c.quadraticCurveTo(50,50, 32,50); c.lineTo(-32,50);
+        c.quadraticCurveTo(-50,50, -50,32); c.lineTo(-50,20);
+        c.quadraticCurveTo(-4,0,-50,-20); c.lineTo(-50,-32);
+        c.quadraticCurveTo(-50,-50, -32,-50); c.closePath();
       }
-      function cityThreeWall(c) { c.beginPath(); c.moveTo(-50,20); c.quadraticCurveTo(-4,0,-50,-20); }
+      function cityThreeWall(c) {
+        c.beginPath(); c.moveTo(-50,20); c.quadraticCurveTo(-4,0,-50,-20);
+        cornerArc(c, -32,-32, Math.PI); cornerArc(c, 32,-32, -Math.PI/2);
+        cornerArc(c, 32,32, 0); cornerArc(c, -32,32, Math.PI/2);
+      }
+      function cityFullWall(c) {
+        c.beginPath();
+        cornerArc(c, -32,-32, Math.PI); cornerArc(c, 32,-32, -Math.PI/2);
+        cornerArc(c, 32,32, 0); cornerArc(c, -32,32, Math.PI/2);
+      }
       var CITY_HOUSES = {
-        cap: [[-31,-35],[0,-39],[31,-35],[-16,-24],[17,-24]],
-        corner: [[31,-34],[37,-3],[5,-38],[-27,-38],[35,27],[13,-15]],
-        three: [[-28,-33],[2,-37],[31,-32],[14,-6],[34,4],[-26,33],[4,31],[32,33]],
-        full: [[-31,-33],[0,-37],[31,-33],[-33,-2],[33,-2],[-30,31],[2,33],[31,31]],
+        cap: [[-27,-33],[0,-37],[27,-33],[-15,-23],[16,-23]],
+        corner: [[27,-32],[35,-4],[3,-36],[-24,-36],[31,24],[12,-14]],
+        three: [[-25,-31],[2,-35],[27,-30],[13,-6],[31,3],[-23,31],[4,29],[28,31]],
+        full: [[-27,-31],[0,-35],[27,-31],[-30,-2],[30,-2],[-27,29],[2,31],[27,29]],
         funnel: [[0,-38],[-20,-30],[20,-30],[0,0],[-20,30],[20,30],[0,38]]
       };
       var ROOFS = ["#ff5d8f","#4cc9f0","#06d6a0","#b388ff","#ff9f1c"];
@@ -1704,15 +1738,27 @@
         c.fillStyle = "#ffe29a"; c.beginPath(); c.arc(4.8,2.6,1.9,0,7); c.fill();
         c.restore();
       }
-      function fillCity(c, pathFn, seed, kind, wallFn) {
+      var CITY_FILL = "#facf92";
+      function fillCity(c, pathFn, seed, kind, wallFn, origin, rot) {
         pathFn(c);
-        var g = c.createLinearGradient(-50,-50,50,50);
-        g.addColorStop(0, "#ffe0ae"); g.addColorStop(1, "#f9c784");
-        c.fillStyle = g; c.fill();
+        c.fillStyle = CITY_FILL; c.fill();
         c.save(); pathFn(c); c.clip();
+        /* 바닥 마름모 무늬를 보드 좌표에 고정해 타일이 이어져도 무늬가 끊기지 않게 한다.
+           origin은 타일 중심의 보드 좌표(타일 단위), rot는 타일 회전. */
+        var cx = (origin ? origin[0] : 0) * 100, cy = (origin ? origin[1] : 0) * 100;
+        var phA, phB; /* phA: x-y=d 직선군, phB: x+y=d 직선군의 위상 */
+        switch ((rot || 0) % 4) {
+          case 1: phA = -(cx + cy); phB = cx - cy; break;
+          case 2: phA = cx - cy; phB = cx + cy; break;
+          case 3: phA = cx + cy; phB = -(cx - cy); break;
+          default: phA = -(cx - cy); phB = -(cx + cy);
+        }
         c.strokeStyle = "rgba(180,120,60,.2)"; c.lineWidth = 3;
-        for (var d = -110; d <= 110; d += 17) {
+        var d;
+        for (d = -136 + ((phA % 17) + 17) % 17; d <= 136; d += 17) {
           c.beginPath(); c.moveTo(d,-55); c.lineTo(d+55,55); c.stroke();
+        }
+        for (d = -136 + ((phB % 17) + 17) % 17; d <= 136; d += 17) {
           c.beginPath(); c.moveTo(d+55,-55); c.lineTo(d,55); c.stroke();
         }
         (CITY_HOUSES[kind || "cap"]).forEach(function (pos, i) {
@@ -1832,38 +1878,43 @@
         });
       }
       var EDGE_MID = [[0,-50],[50,0],[0,50],[-50,0]];
-      function drawCityFeature(c, f, seed, def) {
+      function drawCityFeature(c, f, seed, def, origin, rot) {
         var e = f.e.slice().sort(function (a, b) { return a - b; });
         c.save();
         if (e.length === 1) {
           c.rotate(e[0] * Math.PI / 2);
-          fillCity(c, cityCapPath, seed, "cap", cityCapWall);
+          fillCity(c, cityCapPath, seed, "cap", cityCapWall, origin, rot);
         } else if (e.length === 2 && (e[1] - e[0] === 1 || (e[0] === 0 && e[1] === 3))) {
           var first = (e[0] === 0 && e[1] === 3) ? 3 : e[0];
           c.rotate(first * Math.PI / 2);
-          fillCity(c, cityCornerPath, seed, "corner", cityCornerWall);
+          fillCity(c, cityCornerPath, seed, "corner", cityCornerWall, origin, rot);
         } else if (e.length === 2) { // opposite funnel
           c.rotate(e[0] * Math.PI / 2);
           fillCity(c, function (cc) {
             cc.beginPath();
-            cc.moveTo(-50,-50); cc.lineTo(50,-50); cc.lineTo(50,-16);
+            cc.moveTo(-32,-50); cc.lineTo(32,-50);
+            cc.quadraticCurveTo(50,-50, 50,-32); cc.lineTo(50,-16);
             cc.quadraticCurveTo(28,-6,27,0); cc.quadraticCurveTo(28,6,50,16);
-            cc.lineTo(50,50); cc.lineTo(-50,50); cc.lineTo(-50,16);
+            cc.lineTo(50,32); cc.quadraticCurveTo(50,50, 32,50); cc.lineTo(-32,50);
+            cc.quadraticCurveTo(-50,50, -50,32); cc.lineTo(-50,16);
             cc.quadraticCurveTo(-28,6,-27,0); cc.quadraticCurveTo(-28,-6,-50,-16);
+            cc.lineTo(-50,-32); cc.quadraticCurveTo(-50,-50, -32,-50);
             cc.closePath();
           }, seed, "funnel", function (cc) {
             cc.beginPath(); cc.moveTo(50,-16); cc.quadraticCurveTo(28,-6,27,0);
             cc.quadraticCurveTo(28,6,50,16);
             cc.moveTo(-50,16); cc.quadraticCurveTo(-28,6,-27,0);
             cc.quadraticCurveTo(-28,-6,-50,-16);
-          });
+            cornerArc(cc, -32,-32, Math.PI); cornerArc(cc, 32,-32, -Math.PI/2);
+            cornerArc(cc, 32,32, 0); cornerArc(cc, -32,32, Math.PI/2);
+          }, origin, rot);
         } else if (e.length === 3) {
           var missing = [0,1,2,3].filter(function (d) { return e.indexOf(d) < 0; })[0];
           c.rotate(((missing - 3 + 4) % 4) * Math.PI / 2);
-          fillCity(c, cityThreePath, seed, "three", cityThreeWall);
+          fillCity(c, cityThreePath, seed, "three", cityThreeWall, origin, rot);
         } else {
-          fillCity(c, function (cc) { cc.beginPath(); cc.rect(-50,-50,100,100); },
-            seed, def.cathedral ? "cap" : "full", null);
+          fillCity(c, function (cc) { roundRect(cc, -50,-50,100,100, CITY_R); },
+            seed, def.cathedral ? "cap" : "full", cityFullWall, origin, rot);
         }
         c.restore();
         if (f.pennant) {
@@ -1874,7 +1925,7 @@
           drawPennant(c, px, py);
         }
       }
-      function drawTileArt(c, defId, seed) {
+      function drawTileArt(c, defId, seed, origin, rot) {
         var def = DEFS[defId], edges = def.edges.split("");
         var hue = 100 + hash(seed) * 16;
         var g = c.createLinearGradient(-50,-50,50,50);
@@ -1951,7 +2002,7 @@
           drawHouse(c, 0, 2, 0, 1, seed + 7, 0.72);
         }
         // cities
-        def.features.forEach(function (f) { if (f.k === "city") drawCityFeature(c, f, seed, def); });
+        def.features.forEach(function (f) { if (f.k === "city") drawCityFeature(c, f, seed, def, origin, rot); });
         if (defId === "fourCities") {
           c.fillStyle = "hsl(108,62%,55%)";
           c.beginPath(); c.arc(0, 0, 17, 0, 7); c.fill();
@@ -1996,6 +2047,102 @@
           }
         }
         if (!def.river && !def.cathedral) drawTrees(c, seed, edges);
+      }
+      function drawCornerTurret(c, x, y) {
+        c.save(); c.translate(x, y);
+        c.fillStyle = "rgba(146,90,40,.3)";
+        c.beginPath(); c.ellipse(1, 9.5, 10, 3.4, 0, 0, 7); c.fill();
+        c.fillStyle = "#fff3d6";
+        c.beginPath(); c.arc(0, 0, 10.5, 0, 7); c.fill();
+        c.strokeStyle = "rgba(127,79,36,.55)"; c.lineWidth = 1.6; c.stroke();
+        c.fillStyle = "#ff5d8f";
+        c.beginPath(); c.arc(0, 0, 10.5, Math.PI, 0); c.closePath(); c.fill();
+        c.fillStyle = "rgba(255,255,255,.95)";
+        [-5.5, 0, 5.5].forEach(function (dx) {
+          c.beginPath(); c.arc(dx, -1.2, 1.8, 0, 7); c.fill();
+        });
+        c.fillStyle = "#e63950";
+        c.beginPath(); c.arc(0, -11.5, 2.8, 0, 7); c.fill();
+        c.fillStyle = "rgba(255,255,255,.9)";
+        c.beginPath(); c.arc(-1, -12.4, 1, 0, 7); c.fill();
+        c.restore();
+      }
+      /* 꼭짓점 보정(시안 A): 네 타일이 만나는 점마다
+         - 도시 변으로 이어진 이웃이 있으면 둥글게 깎인 모서리 빈틈을 메워 한 덩어리로,
+         - 대각선으로만 닿은 도시 둘은 합치지 않고 각 모서리에 작은 탑을 얹는다.
+         cells: [{cx, cy(중심 보드 좌표), defId, rot, ghost, animating}] */
+      function drawCityCornerJoints(c, cells) {
+        var verts = {};
+        var cornerEdges = [[3,0],[0,1],[1,2],[2,3]]; /* NW NE SE SW */
+        var cornerSigns = [[-1,-1],[1,-1],[1,1],[-1,1]];
+        cells.forEach(function (cell) {
+          var rd = rotDef(cell.defId, cell.rot);
+          for (var i = 0; i < 4; i++) {
+            var sx = cornerSigns[i][0], sy = cornerSigns[i][1];
+            var vx = cell.cx + sx * 50, vy = cell.cy + sy * 50;
+            var k = vx + "," + vy;
+            if (!verts[k]) verts[k] = { vx: vx, vy: vy, q: {} };
+            verts[k].q[sx + "," + sy] = {
+              sx: sx, sy: sy, edges: rd.edges, ghost: cell.ghost, animating: cell.animating,
+              city: rd.edges[cornerEdges[i][0]] === "C" || rd.edges[cornerEdges[i][1]] === "C"
+            };
+          }
+        });
+        Object.keys(verts).forEach(function (k) {
+          var v = verts[k];
+          var entries = Object.keys(v.q).map(function (qk) { return v.q[qk]; });
+          if (entries.some(function (e) { return e.ghost || e.animating; })) return;
+          var cities = entries.filter(function (e) { return e.city; });
+          /* 이어진 도시: 모서리 빈틈 메우기 */
+          cities.forEach(function (e) {
+            var hN = v.q[(-e.sx) + "," + e.sy]; /* 좌우 이웃, 공유 변은 이 타일의 옆 변 */
+            var vN = v.q[e.sx + "," + (-e.sy)]; /* 상하 이웃, 공유 변은 이 타일의 위/아래 변 */
+            var joined = (hN && hN.city && e.edges[e.sx < 0 ? 1 : 3] === "C") ||
+                         (vN && vN.city && e.edges[e.sy < 0 ? 2 : 0] === "C");
+            if (!joined) return;
+            var qx = -e.sx, qy = -e.sy; /* 꼭짓점에서 타일 안쪽 방향 */
+            var acx = v.vx + qx * CITY_R, acy = v.vy + qy * CITY_R;
+            var a1 = Math.atan2(-qy, 0), a2 = Math.atan2(0, -qx);
+            var ccw = qx * qy > 0;
+            c.save();
+            c.beginPath();
+            c.rect(Math.min(v.vx, v.vx + qx * 50), Math.min(v.vy, v.vy + qy * 50), 50, 50);
+            c.clip();
+            /* 빈틈(꼭짓점과 둥근 곡선 사이) 채우기 */
+            c.beginPath();
+            c.moveTo(v.vx, v.vy);
+            c.lineTo(v.vx + qx * CITY_R, v.vy);
+            c.arc(acx, acy, CITY_R, a1, a2, ccw);
+            c.closePath();
+            c.fillStyle = CITY_FILL; c.fill();
+            /* 곡선 성벽 지우기 */
+            c.strokeStyle = CITY_FILL; c.lineWidth = 10; c.lineCap = "round";
+            c.beginPath();
+            c.arc(acx, acy, CITY_R, a1, a2, ccw); c.stroke();
+            /* 바닥 무늬 이어 그리기 */
+            c.beginPath();
+            c.moveTo(v.vx, v.vy);
+            c.lineTo(v.vx + qx * CITY_R, v.vy);
+            c.arc(acx, acy, CITY_R + 5, a1, a2, ccw);
+            c.closePath(); c.clip();
+            c.strokeStyle = "rgba(180,120,60,.2)"; c.lineWidth = 3;
+            for (var m = -3; m <= 3; m++) {
+              var base = Math.round((v.vx - v.vy) / 17) * 17 + m * 17;
+              c.beginPath();
+              c.moveTo(v.vx - 30, v.vx - 30 - base); c.lineTo(v.vx + 30, v.vx + 30 - base); c.stroke();
+              var base2 = Math.round((v.vx + v.vy) / 17) * 17 + m * 17;
+              c.beginPath();
+              c.moveTo(v.vx - 30, base2 - (v.vx - 30)); c.lineTo(v.vx + 30, base2 - (v.vx + 30)); c.stroke();
+            }
+            c.restore();
+          });
+          /* 대각선으로만 닿은 도시 둘: 작은 탑 */
+          if (cities.length === 2 && cities[0].sx !== cities[1].sx && cities[0].sy !== cities[1].sy) {
+            cities.forEach(function (e) {
+              drawCornerTurret(c, v.vx - e.sx * 30, v.vy - e.sy * 30);
+            });
+          }
+        });
       }
       function drawMeeple(c, x, y, color, lying, scaleY, big) {
         c.save(); c.translate(x, y);
@@ -2097,7 +2244,7 @@
             ctx.translate(hoverCell.x*TILE, hoverCell.y*TILE);
             ctx.rotate(ui.rot * Math.PI / 2);
             ctx.beginPath(); ctx.rect(-50,-50,100,100); ctx.clip();
-            drawTileArt(ctx, ui.defId, 777);
+            drawTileArt(ctx, ui.defId, 777, [hoverCell.x, hoverCell.y], ui.rot);
             ctx.restore();
           }
         }
@@ -2109,10 +2256,21 @@
           ctx.globalAlpha = 0.35 + 0.65*age;
           ctx.beginPath(); ctx.rect(-50,-50,100,100); ctx.clip();
           ctx.rotate(t.rot * Math.PI / 2);
-          drawTileArt(ctx, t.defId, (t.x+40)*100 + (t.y+40));
+          drawTileArt(ctx, t.defId, (t.x+40)*100 + (t.y+40), [t.x, t.y], t.rot);
           ctx.restore();
           ctx.strokeStyle = "rgba(91,58,30,.4)"; ctx.lineWidth = 1.6;
-          ctx.strokeRect(t.x*TILE-50, t.y*TILE-50-drop/tf, 100, 100);
+          var tEdges = rotDef(t.defId, t.rot).edges;
+          var dirs = [[0,-1],[1,0],[0,1],[-1,0]];
+          for (var di = 0; di < 4; di++) {
+            var nb = G.board[keyOf(t.x + dirs[di][0], t.y + dirs[di][1])];
+            if (nb && tEdges[di] === "C") continue; /* 이어진 도시 사이 경계선은 긋지 않음 */
+            ctx.beginPath();
+            if (di === 0) { ctx.moveTo(t.x*TILE-50, t.y*TILE-50-drop/tf); ctx.lineTo(t.x*TILE+50, t.y*TILE-50-drop/tf); }
+            if (di === 1) { ctx.moveTo(t.x*TILE+50, t.y*TILE-50-drop/tf); ctx.lineTo(t.x*TILE+50, t.y*TILE+50-drop/tf); }
+            if (di === 2) { ctx.moveTo(t.x*TILE-50, t.y*TILE+50-drop/tf); ctx.lineTo(t.x*TILE+50, t.y*TILE+50-drop/tf); }
+            if (di === 3) { ctx.moveTo(t.x*TILE-50, t.y*TILE-50-drop/tf); ctx.lineTo(t.x*TILE-50, t.y*TILE+50-drop/tf); }
+            ctx.stroke();
+          }
           if (highlightKeys && highlightKeys[keyOf(t.x,t.y)]) {
             ctx.fillStyle = "rgba(255,209,102,.38)";
             ctx.fillRect(t.x*TILE-50, t.y*TILE-50, 100, 100);
@@ -2120,6 +2278,10 @@
             ctx.strokeRect(t.x*TILE-48, t.y*TILE-48, 96, 96);
           }
         });
+        drawCityCornerJoints(ctx, tiles.map(function (t) {
+          return { cx: t.x * TILE, cy: t.y * TILE, defId: t.defId, rot: t.rot,
+            animating: t.at ? (now - t.at) < 420 : false };
+        }));
         if (lastPlaced) {
           var lt = (now - lastPlaced.at) / 1600;
           if (lt < 1) {
@@ -2281,7 +2443,7 @@
         c.save();
         c.beginPath(); c.rect(-50,-50,100,100); c.clip();
         c.rotate(ui.rot * Math.PI / 2);
-        drawTileArt(c, ui.defId, 777);
+        drawTileArt(c, ui.defId, 777, [0, 0], ui.rot);
         c.restore();
         c.strokeStyle = "rgba(91,58,30,.65)"; c.lineWidth = 2.5;
         c.strokeRect(-50,-50,100,100);
@@ -2909,7 +3071,7 @@
           c.save();
           c.beginPath(); c.rect(-50, -50, 100, 100); c.clip();
           c.rotate(t.rot * Math.PI / 2);
-          drawTileArt(c, t.id, 500 + i * 37 + t.x * 11 + t.y * 101);
+          drawTileArt(c, t.id, 500 + i * 37 + t.x * 11 + t.y * 101, [t.x + 0.5, t.y + 0.5], t.rot);
           c.restore();
           c.globalAlpha = 1;
           if (t.ghost) {
@@ -2921,6 +3083,10 @@
           }
           c.restore();
         });
+        drawCityCornerJoints(c, (spec.tiles || []).map(function (t) {
+          var p = cellXY(t.x, t.y);
+          return { cx: p[0], cy: p[1], defId: t.id, rot: t.rot, ghost: !!t.ghost };
+        }));
         (spec.pennants || []).forEach(function (pn) {
           var p = cellXY(pn.x, pn.y);
           drawPennant(c, p[0] + pn.dx, p[1] + pn.dy);
